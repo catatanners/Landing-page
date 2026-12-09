@@ -1178,6 +1178,17 @@
           </div>
         </div>
 
+        <!-- PELATIHAN & SERTIFIKASI -->
+        <div class="frame-block" id="home-cert-block">
+          <div class="frame-label"># Pelatihan &amp; Sertifikasi</div>
+          <div class="card-white figma-frame">
+            <div style="display:flex; align-items:center; gap:8px; font-weight:800; font-size:15px;">
+              <i data-lucide="award" style="width:18px; color:var(--figma-blue);"></i> Pelatihan &amp; Sertifikasi
+            </div>
+            <div class="timeline-list" id="home-cert-list"></div>
+          </div>
+        </div>
+
         <!-- Featured Etalase Highlight -->
         <div class="frame-block" id="home-featured-block"></div>
 
@@ -1417,9 +1428,9 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // =========================================================================
 // KONFIGURASI APLIKASI
 // =========================================================================
-const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
-const SUPABASE_URL = "https://ehluijgqzfltsgktvcxx.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_rtB3Xx0Ehkgzr7PGm5bi3Q_zq2MoVAa";
+const IS_PREVIEW = true; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
+const SUPABASE_URL = "URL_SUPABASE_ANDA";
+const SUPABASE_ANON_KEY = "ANON_KEY_ANDA";
 
 // =========================================================================
 // PWA SERVICE WORKER DINAMIS (1-FILE BLOB)
@@ -1495,6 +1506,8 @@ const EMPTY_PROFILE = {
   what_i_do: [],
   education_list: [],
   experience_list: [],
+  certifications_list: [],
+  typewriter_texts: ['halo, selamat datang 👋', 'cek etalase & link grup ✨', 'terhubung di sosmed yuk ☕'],
   sticky_notes: ['Stay Creative ✨', 'Design & Build'],
   cursor_tags: ['Ners', 'Creator', 'Web App', 'PKRS'],
   whatsapp_number: '',
@@ -1540,6 +1553,10 @@ function loadPreviewDummyData() {
     experience_list: [
       { period: '2022 – Sekarang', role: 'Perawat Klinis & Edukator PKRS', organization: 'RS RKZ Surabaya' }
     ],
+    certifications_list: [
+      { period: '2024', title: 'BTCLS (Basic Trauma & Cardiac Life Support)', issuer: 'HIPGABI / Kemenkes' }
+    ],
+    typewriter_texts: ['halo, aku Dika 👋', 'edukasi klinis & keperawatan ✨', 'cek etalase & grup diskusi ☕'],
     sticky_notes: ['Design & Edukasi ✨', 'Stay Creative!'],
     cursor_tags: ['Ners', 'Edu Creator', 'PKRS', 'Surabaya'],
     whatsapp_number: '6281234567890',
@@ -1653,6 +1670,15 @@ function parseExpFromText(text = '') {
     return { period, role: role || period, organization };
   });
 }
+function formatCertToText(list = []) {
+  return (list || []).map(x => `${x.period || ''} | ${x.title || ''} | ${x.issuer || ''}`).join('\n');
+}
+function parseCertFromText(text = '') {
+  return text.split('\n').map(l => l.trim()).filter(Boolean).map(line => {
+    const [period = '', title = '', issuer = ''] = line.split('|').map(s => s.trim());
+    return { period, title: title || period, issuer };
+  });
+}
 
 function modeLabel(mode) {
   if (mode === 'qris_instant') return 'QRIS • Akses Instan';
@@ -1725,23 +1751,25 @@ function initFigmaInteractions() {
 // TYPEWRITER BUBBLE ANIMATION
 // =========================================================================
 function initTypewriter() {
-  const phrases = [
-    { text: 'halo, selamat datang 👋', bg: '#0FA958' },
-    { text: 'cek etalase & link grup ✨', bg: '#0D99FF' },
-    { text: 'foto bisa diatur transparan 🎨', bg: '#7B61FF' },
-    { text: 'terhubung di sosmed yuk ☕', bg: '#141414' }
-  ];
+  const colors = ['#0FA958', '#0D99FF', '#7B61FF', '#141414'];
   let pIdx = 0, cIdx = 0, deleting = false;
   const textEl = document.getElementById('typewriter-text');
   const pillEl = document.getElementById('typewriter-pill');
 
+  function getList() {
+    const custom = Array.isArray(state.profile.typewriter_texts) ? state.profile.typewriter_texts.filter(Boolean) : [];
+    return custom.length ? custom : ['halo, selamat datang 👋', 'cek etalase & link grup ✨'];
+  }
+
   function tick() {
-    const current = phrases[pIdx];
-    pillEl.style.background = current.bg;
+    const list = getList();
+    pIdx = pIdx % list.length;
+    const currentText = list[pIdx];
+    pillEl.style.background = colors[pIdx % colors.length];
     if (!deleting) {
       cIdx++;
-      textEl.textContent = current.text.slice(0, cIdx);
-      if (cIdx >= current.text.length) {
+      textEl.textContent = currentText.slice(0, cIdx);
+      if (cIdx >= currentText.length) {
         deleting = true;
         setTimeout(tick, 1700);
         return;
@@ -1749,10 +1777,10 @@ function initTypewriter() {
       setTimeout(tick, 55);
     } else {
       cIdx--;
-      textEl.textContent = current.text.slice(0, cIdx);
+      textEl.textContent = currentText.slice(0, cIdx);
       if (cIdx <= 0) {
         deleting = false;
-        pIdx = (pIdx + 1) % phrases.length;
+        pIdx = (pIdx + 1) % list.length;
         setTimeout(tick, 320);
         return;
       }
@@ -2225,6 +2253,17 @@ function renderHome() {
         </div>`).join('')
     : '<div style="font-size:12.5px; color:var(--ink-500);">Belum ada data pengalaman kerja.</div>';
 
+  // Render Pelatihan & Sertifikasi
+  const certList = Array.isArray(p.certifications_list) ? p.certifications_list : [];
+  document.getElementById('home-cert-list').innerHTML = certList.length
+    ? certList.map(c => `
+        <div class="timeline-item">
+          <div class="timeline-period">${esc(c.period)}</div>
+          <div class="timeline-title">${esc(c.title)}</div>
+          <div class="timeline-sub">${esc(c.issuer)}</div>
+        </div>`).join('')
+    : '<div style="font-size:12.5px; color:var(--ink-500);">Belum ada data pelatihan atau sertifikasi.</div>';
+
   applyPhotoStyleToHero();
 
   // Featured Etalase on Home
@@ -2413,6 +2452,16 @@ function renderAdminPanel() {
           <textarea id="ap-exp" rows="3" placeholder="2022 - Sekarang | Perawat Klinis & PKRS | RS RKZ Surabaya">${esc(formatExpToText(p.experience_list))}</textarea>
         </div>
 
+        <div class="field">
+          <label>Pelatihan &amp; Sertifikasi (1 baris per item: Tahun | Nama Pelatihan/Sertifikasi | Penyelenggara)</label>
+          <textarea id="ap-cert" rows="3" placeholder="2024 | BTCLS | HIPGABI / Kemenkes">${esc(formatCertToText(p.certifications_list))}</textarea>
+        </div>
+
+        <div class="field">
+          <label>Teks Gelembung Ketik di Atas Hero (1 baris per kalimat)</label>
+          <textarea id="ap-tw" rows="3" placeholder="halo, selamat datang 👋&#10;edukasi klinis &amp; keperawatan ✨&#10;cek etalase &amp; link grup ☕">${esc((p.typewriter_texts || []).join('\n'))}</textarea>
+        </div>
+
         <div class="form-grid">
           <div class="field"><label>Sticky Notes (2 teks, pisahkan koma)</label><input id="ap-notes" value="${esc((p.sticky_notes || []).join(', '))}" /></div>
           <div class="field"><label>Tag Kursor (4 label, pisahkan koma)</label><input id="ap-cur" value="${esc((p.cursor_tags || []).join(', '))}" /></div>
@@ -2574,6 +2623,8 @@ async function saveProfileAdmin(e) {
     what_i_do: document.getElementById('ap-what').value.split(',').map(s => s.trim()).filter(Boolean),
     education_list: parseEduFromText(document.getElementById('ap-edu').value),
     experience_list: parseExpFromText(document.getElementById('ap-exp').value),
+    certifications_list: parseCertFromText(document.getElementById('ap-cert').value),
+    typewriter_texts: document.getElementById('ap-tw').value.split('\n').map(s => s.trim()).filter(Boolean),
     sticky_notes: document.getElementById('ap-notes').value.split(',').map(s => s.trim()).filter(Boolean),
     cursor_tags: document.getElementById('ap-cur').value.split(',').map(s => s.trim()).filter(Boolean),
     qris_image_data: state.profile.qris_image_data || '',
